@@ -1,0 +1,139 @@
+import SwiftUI
+
+struct GameInfo: Identifiable {
+    let id = UUID()
+    let name: String
+    let author: String
+    let color: Color
+}
+
+struct ChatMessage: Identifiable {
+    let id = UUID()
+    let user: String
+    let text: String
+    var me = false
+}
+
+final class GameStore: ObservableObject {
+    @Published var games: [GameInfo] = [
+        GameInfo(name: "Obby Hill", author: "BlockVerse", color: .green),
+        GameInfo(name: "Sky Islands", author: "BlockVerse", color: .blue),
+        GameInfo(name: "Lava Run", author: "BlockVerse", color: .orange)
+    ]
+    @Published var messages: [ChatMessage] = [
+        ChatMessage(user: "BlockVerse", text: "بەخێربێیت!")
+    ]
+
+    // Local demo only. Real multiplayer chat needs a server.
+    func send(_ text: String) {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return }
+        messages.append(ChatMessage(user: "تۆ", text: t, me: true))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            self.messages.append(ChatMessage(user: "ئالی", text: "سڵاو! 👋"))
+        }
+    }
+}
+
+@main
+struct BlockVerseApp: App {
+    @StateObject private var store = GameStore()
+
+    var body: some Scene {
+        WindowGroup {
+            TabView {
+                LobbyView()
+                    .tabItem { Label("یاری", systemImage: "square.grid.2x2") }
+                ChatView()
+                    .tabItem { Label("چات", systemImage: "bubble.left.and.bubble.right") }
+            }
+            .environmentObject(store)
+        }
+    }
+}
+
+struct LobbyView: View {
+    @EnvironmentObject var store: GameStore
+    @State private var playing: GameInfo?
+
+    var body: some View {
+        NavigationStack {
+            List(store.games) { g in
+                Button {
+                    playing = g
+                } label: {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(g.color)
+                            .frame(width: 56, height: 56)
+                        VStack(alignment: .leading) {
+                            Text(g.name).font(.headline)
+                            Text("ساز: \(g.author)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "play.fill")
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .navigationTitle("BlockVerse")
+        }
+        .fullScreenCover(item: $playing) { g in
+            PlayView(game: g)
+        }
+    }
+}
+
+struct ChatView: View {
+    @EnvironmentObject var store: GameStore
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(store.messages) { m in
+                                VStack(alignment: m.me ? .trailing : .leading, spacing: 2) {
+                                    Text(m.user)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(m.text)
+                                        .padding(10)
+                                        .background(
+                                            m.me ? Color.blue : Color(.secondarySystemBackground),
+                                            in: RoundedRectangle(cornerRadius: 12)
+                                        )
+                                        .foregroundStyle(m.me ? Color.white : Color.primary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: m.me ? .trailing : .leading)
+                                .id(m.id)
+                            }
+                        }
+                        .padding()
+                    }
+                    .onChange(of: store.messages.count) { _ in
+                        if let last = store.messages.last {
+                            proxy.scrollTo(last.id)
+                        }
+                    }
+                }
+
+                HStack {
+                    TextField("نامەیەک بنووسە...", text: $text)
+                        .textFieldStyle(.roundedBorder)
+                    Button("ناردن") {
+                        store.send(text)
+                        text = ""
+                    }
+                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding()
+            }
+            .navigationTitle("چات")
+        }
+    }
+}
