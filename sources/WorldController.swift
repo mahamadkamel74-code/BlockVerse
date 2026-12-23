@@ -22,7 +22,9 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     private var grounded = true
     private var facing = SIMD2<Float>(0, -1)
     private var lastTime: TimeInterval = 0
-    private let speed: Float = 4.5, gravity: Float = -22, jumpV: Float = 8.5
+    var speed: Float = 4.5, jumpV: Float = 8.5
+    private let gravity: Float = -22
+    private var car: SCNNode?
 
     override init() {
         super.init()
@@ -144,6 +146,62 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
             cloud.geometry?.firstMaterial?.lightingModel = .constant
             cloud.castsShadow = false
         }
+    }
+
+    // MARK: - Items
+
+    func setShadows(_ on: Bool) {
+        scene.rootNode.childNodes.forEach { if $0.light?.type == .directional { $0.light?.castsShadow = on } }
+    }
+
+    // Fires a ball forward and breaks the first built block it meets.
+    func shoot() {
+        let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
+        ball.geometry?.firstMaterial?.emission.contents = UIColor.orange
+        ball.position = SCNVector3(px, py + 1, pz)
+        scene.rootNode.addChildNode(ball)
+        var end = SIMD3<Float>(px, py + 1, pz)
+        var hit: SIMD3<Int>?
+        for step in 1...24 where hit == nil {
+            let d = Float(step) * 0.5
+            end = SIMD3(px + facing.x * d, py + 1, pz + facing.y * d)
+            let c = SIMD3(Int(round(end.x)), Int(floor(end.y)), Int(round(end.z)))
+            if blocks[c] != nil && c.y > 0 && c != goal { hit = c }
+        }
+        let fly = SCNAction.move(to: SCNVector3(end.x, end.y, end.z), duration: 0.2)
+        ball.runAction(.sequence([fly, .removeFromParentNode()])) {
+            DispatchQueue.main.async {
+                if let hit { self.deleteBlock(hit); self.colorIndex[hit] = nil }
+            }
+        }
+        Sounds.play(Sounds.jump)
+    }
+
+    func toggleCar() {
+        if let c = car {
+            c.removeFromParentNode()
+            car = nil
+            speed = 4.5
+            return
+        }
+        let root = SCNNode()
+        func part(_ g: SCNGeometry, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float) -> SCNNode {
+            g.firstMaterial?.diffuse.contents = color
+            let n = SCNNode(geometry: g)
+            n.position = SCNVector3(x, y, z)
+            root.addChildNode(n)
+            return n
+        }
+        _ = part(SCNBox(width: 1.1, height: 0.35, length: 1.8, chamferRadius: 0.15), .systemRed, 0, -0.35, 0)
+        _ = part(SCNBox(width: 1, height: 0.2, length: 0.1, chamferRadius: 0.05), .cyan, 0, -0.05, 0.55)
+        for x: Float in [-0.6, 0.6] {
+            for z: Float in [-0.6, 0.6] {
+                part(SCNCylinder(radius: 0.25, height: 0.18), .black, x, -0.55, z).eulerAngles.z = .pi / 2
+            }
+        }
+        playerNode.addChildNode(root)
+        car = root
+        speed = 11
     }
 
     // MARK: - Studio
