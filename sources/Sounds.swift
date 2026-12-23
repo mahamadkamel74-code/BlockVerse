@@ -2,14 +2,29 @@ import AVFoundation
 
 // Original sounds, generated in code.
 enum Sounds {
-    static let step = make(0.07) { t, p in Float.random(in: -1...1) * (1 - p) * 0.25 }
-    static let jump = make(0.18) { t, p in sin(2 * .pi * (300 + 700 * t) * t) * (1 - p) * 0.4 }
+    // Soft, muffled footstep: filtered noise with a quick fade.
+    static let step: AVAudioPlayer? = {
+        var low: Float = 0
+        return make(0.09) { _, p in
+            low += (Float.random(in: -1...1) - low) * 0.12
+            return low * min(1, p * 20) * pow(1 - p, 3) * 1.1
+        }
+    }()
+    // Short airy whoosh.
+    static let jump: AVAudioPlayer? = {
+        var low: Float = 0
+        return make(0.22) { _, p in
+            low += (Float.random(in: -1...1) - low) * (0.04 + 0.2 * p)
+            return low * sin(.pi * p) * 0.7
+        }
+    }()
     static let land = make(0.15) { t, p in
         (sin(2 * .pi * 90 * t) + Float.random(in: -0.3...0.3)) * (1 - p) * 0.5
     }
     static let fall = make(0.7) { t, p in sin(2 * .pi * (600 - 350 * t) * t) * (1 - p) * 0.4 }
 
     static func play(_ player: AVAudioPlayer?) {
+        if UserDefaults.standard.bool(forKey: "mute") { return }
         player?.currentTime = 0
         player?.play()
     }
