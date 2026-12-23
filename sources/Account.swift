@@ -44,7 +44,19 @@ struct AuthView: View {
 
     var body: some View {
         ZStack {
-            Color.indigo.ignoresSafeArea()
+            LinearGradient(colors: [.indigo, .blue, .cyan], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            GeometryReader { geo in
+                ForEach(0..<14, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.white.opacity(0.14))
+                        .frame(width: CGFloat(40 + i * 17 % 70), height: CGFloat(40 + i * 17 % 70))
+                        .rotationEffect(.degrees(Double(i * 29)))
+                        .position(x: geo.size.width * CGFloat(i * 37 % 100) / 100,
+                                  y: geo.size.height * CGFloat(i * 53 % 100) / 100)
+                }
+            }
+            .ignoresSafeArea()
             VStack(spacing: 14) {
                 Text("▣ BlockVerse").font(.largeTitle.bold())
                 Picker("", selection: $creating) {
@@ -67,88 +79,9 @@ struct AuthView: View {
             .textFieldStyle(.roundedBorder)
             .padding(24)
             .frame(maxWidth: 420)
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 6))
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20))
+            .shadow(radius: 20)
             .padding()
-        }
-    }
-}
-
-let avatarColors: [UIColor] = [.systemYellow, .systemRed, .systemBlue, .systemGreen,
-                               .systemBrown, .systemGray, .black, .white]
-
-func makeCharacter(skin: Int, shirt: Int, pants: Int, hat: Bool) -> SCNNode {
-    let root = SCNNode()
-    func part(_ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ c: UIColor) {
-        let box = SCNBox(width: w, height: h, length: d, chamferRadius: 0.04)
-        box.firstMaterial?.diffuse.contents = c
-        let n = SCNNode(geometry: box)
-        n.position = SCNVector3(x, y, z)
-        root.addChildNode(n)
-    }
-    for side: Float in [-1, 1] {
-        part(0.24, 0.55, 0.28, side * 0.13, -0.525, 0, avatarColors[pants])
-        part(0.18, 0.55, 0.24, side * 0.36, 0.06, 0, avatarColors[skin])
-        part(0.07, 0.07, 0.02, side * 0.1, 0.62, 0.23, .black)
-    }
-    part(0.52, 0.6, 0.3, 0, 0.05, 0, avatarColors[shirt])
-    part(0.45, 0.43, 0.45, 0, 0.57, 0, avatarColors[skin])
-    if hat { part(0.52, 0.14, 0.52, 0, 0.85, 0, .systemRed) }
-    return root
-}
-
-struct CharacterPreview: UIViewRepresentable {
-    let skin: Int, shirt: Int, pants: Int
-    let hat: Bool
-
-    func makeUIView(context: Context) -> SCNView {
-        let v = SCNView()
-        v.backgroundColor = .clear
-        v.autoenablesDefaultLighting = true
-        v.allowsCameraControl = true
-        return v
-    }
-    func updateUIView(_ v: SCNView, context: Context) {
-        let scene = SCNScene()
-        scene.rootNode.addChildNode(makeCharacter(skin: skin, shirt: shirt, pants: pants, hat: hat))
-        let cam = SCNNode()
-        cam.camera = SCNCamera()
-        cam.position = SCNVector3(0, 0.1, 3)
-        scene.rootNode.addChildNode(cam)
-        v.scene = scene
-        v.pointOfView = cam
-    }
-}
-
-struct AvatarView: View {
-    @AppStorage("skin") private var skin = 0
-    @AppStorage("shirt") private var shirt = 2
-    @AppStorage("pants") private var pants = 3
-    @AppStorage("hat") private var hat = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                CharacterPreview(skin: skin, shirt: shirt, pants: pants, hat: hat).frame(height: 260)
-                row("پێست", $skin)
-                row("کراس", $shirt)
-                row("پانتۆڵ", $pants)
-                Toggle("کڵاو", isOn: $hat)
-            }
-            .navigationTitle("Avatar")
-        }
-    }
-    func row(_ title: String, _ value: Binding<Int>) -> some View {
-        VStack(alignment: .leading) {
-            Text(title)
-            HStack {
-                ForEach(avatarColors.indices, id: \.self) { i in
-                    Circle().fill(Color(avatarColors[i]))
-                        .frame(width: 30, height: 30)
-                        .overlay(Circle().stroke(value.wrappedValue == i ? Color.accentColor : Color.gray,
-                                                 lineWidth: value.wrappedValue == i ? 4 : 1))
-                        .onTapGesture { value.wrappedValue = i }
-                }
-            }
         }
     }
 }
@@ -180,17 +113,14 @@ struct HomeView: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: GameStore
     @State private var playing: GameInfo?
-    @AppStorage("skin") private var skin = 0
-    @AppStorage("shirt") private var shirt = 2
-    @AppStorage("pants") private var pants = 3
-    @AppStorage("hat") private var hat = false
+    @AppStorage("look") private var lookData = Data()
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        CharacterPreview(skin: skin, shirt: shirt, pants: pants, hat: hat)
+                        CharacterPreview(look: Look.load(lookData))
                             .frame(width: 110, height: 130)
                         Text("سڵاو، \(session.user ?? "")!").font(.title2.bold())
                     }
@@ -200,7 +130,9 @@ struct HomeView: View {
                             ForEach(store.games) { g in
                                 Button { playing = g } label: {
                                     VStack(alignment: .leading) {
-                                        Rectangle().fill(g.color).frame(width: 140, height: 140)
+                                        RoundedRectangle(cornerRadius: 14).fill(g.color.gradient)
+                                            .frame(width: 140, height: 140)
+                                            .overlay(Image(systemName: "cube.fill").font(.largeTitle).foregroundStyle(.white))
                                         Text(g.name).font(.subheadline)
                                     }
                                 }
