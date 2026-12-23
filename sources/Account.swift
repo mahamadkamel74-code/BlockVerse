@@ -64,6 +64,7 @@ struct SettingsView: View {
                 LabeledContent("هەژمار", value: session.user ?? "")
                 Toggle("ڕووکاری تاریک", isOn: $dark)
                 Toggle("چات لە ناو یاری", isOn: $showChat)
+                NavigationLink("گۆڕینی وشەی نهێنی") { PasswordView() }
                 Button("چوونەدەرەوە") { session.user = nil }
                 Button("سڕینەوەی هەژمار", role: .destructive) { confirm = true }
             }
