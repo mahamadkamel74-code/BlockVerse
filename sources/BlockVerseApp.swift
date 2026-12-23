@@ -5,6 +5,7 @@ struct GameInfo: Identifiable {
     let name: String
     let author: String
     let color: Color
+    var cells: [Cell] = []
 }
 
 struct ChatMessage: Identifiable {
@@ -47,6 +48,7 @@ struct BlockVerseApp: App {
                     TabView {
                         HomeView().tabItem { Label("Home", systemImage: "house.fill") }
                         LobbyView().tabItem { Label("Games", systemImage: "gamecontroller.fill") }
+                        StudioView().tabItem { Label("Studio", systemImage: "hammer.fill") }
                         AvatarView().tabItem { Label("Avatar", systemImage: "person.fill") }
                         FriendsView().tabItem { Label("Friends", systemImage: "person.2.fill") }
                         SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
