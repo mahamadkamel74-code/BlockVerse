@@ -8,6 +8,13 @@ workflows:
     scripts:
       - name: Install XcodeGen
         script: brew install xcodegen
+      - name: Create app icon
+        script: |
+          set -e
+          DIR=Sources/Assets.xcassets/AppIcon.appiconset
+          mkdir -p $DIR
+          cp icon.png $DIR/icon.png
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $DIR/Contents.json
       - name: Generate Xcode project
         script: xcodegen generate
       - name: Build unsigned IPA
@@ -16,7 +23,8 @@ workflows:
           xcodebuild -project BlockVerse.xcodeproj \
             -scheme BlockVerse -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon build
           mkdir -p build/Payload
           cp -R build/Build/Products/Release-iphoneos/BlockVerse.app build/Payload/
           cd build && zip -r BlockVerse-unsigned.ipa Payload
