@@ -11,6 +11,10 @@ struct PlayView: View {
     @AppStorage("showChat") private var showChat = true
     @AppStorage("look") private var lookData = Data()
     @StateObject private var room = Room()
+    @State private var shop = false
+    @State private var owned: [String] = []
+    @AppStorage("sensitivity") private var sensitivity = 1.0
+    @AppStorage("shadows") private var shadows = true
     @State private var lastDrag: CGFloat = 0
 
     private let palette: [UIColor] = [.systemRed, .systemOrange, .systemYellow,
@@ -26,7 +30,7 @@ struct PlayView: View {
                 .ignoresSafeArea()
                 .gesture(DragGesture()
                     .onChanged { v in
-                        world.camYaw -= Float(v.translation.width - lastDrag) * 0.01
+                        world.camYaw -= Float(v.translation.width - lastDrag) * 0.01 * Float(sensitivity)
                         lastDrag = v.translation.width
                     }
                     .onEnded { _ in lastDrag = 0 })
@@ -92,10 +96,31 @@ struct PlayView: View {
             model.position.y = -0.8
             world.playerNode.addChildNode(model)
         }
+        .overlay(alignment: .trailing) { itemButtons }
+        .sheet(isPresented: $shop) { ShopView(world: world, owned: $owned) }
+        .onAppear {
+            world.setShadows(shadows)
+            runScript(game.start, world) { shop = true }
+        }
         .onDisappear { if game.cells.isEmpty { room.leave() } }
         .alert("بردتەوە! 🎉", isPresented: $world.won) {
             Button("دووبارە") { world.reset() }
         }
+    }
+
+    private var itemButtons: some View {
+            VStack(spacing: 10) {
+                ForEach(game.buttons) { b in
+                    Button(b.title) { runScript(b.script, world) { shop = true } }
+                }
+                // Items bought in the shop can be used again.
+                ForEach(owned.filter { $0 == "gun" || $0 == "car" }, id: \.self) { item in
+                    Button(item == "gun" ? "🔫" : "🚗") { runScript(item, world) {} }
+                }
+                if game.cells.isEmpty { Button("🛒") { shop = true } }
+            }
+            .buttonStyle(.borderedProminent)
+            .padding()
     }
 
     private var chatBox: some View {
