@@ -48,7 +48,7 @@ struct BlockVerseApp: App {
                         HomeView().tabItem { Label("Home", systemImage: "house.fill") }
                         LobbyView().tabItem { Label("Games", systemImage: "gamecontroller.fill") }
                         AvatarView().tabItem { Label("Avatar", systemImage: "person.fill") }
-                        ChatView().tabItem { Label("Chat", systemImage: "bubble.left.fill") }
+                        FriendsView().tabItem { Label("Friends", systemImage: "person.2.fill") }
                         SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
                     }
                 }
