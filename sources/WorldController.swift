@@ -16,7 +16,7 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     var buildColor: UIColor = .systemBlue
 
     private var blocks: [SIMD3<Int>: SCNNode] = [:]
-    private let goal = SIMD3<Int>(15, 3, -2)
+    private var goal = SIMD3<Int>(15, 3, -2)
     private var px: Float = 0, py: Float = 1, pz: Float = 0
     private var vy: Float = 0
     private var grounded = true
@@ -26,7 +26,7 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
 
     override init() {
         super.init()
-        scene.background.contents = UIColor(red: 0.55, green: 0.8, blue: 1, alpha: 1)
+        decorate()
 
         playerNode.geometry?.firstMaterial?.diffuse.contents = UIColor.white
         scene.rootNode.addChildNode(playerNode)
@@ -34,18 +34,6 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
         cameraNode.camera = SCNCamera()
         cameraNode.camera?.zFar = 200
         scene.rootNode.addChildNode(cameraNode)
-
-        let sun = SCNNode()
-        sun.light = SCNLight()
-        sun.light?.type = .omni
-        sun.position = SCNVector3(5, 20, 10)
-        scene.rootNode.addChildNode(sun)
-
-        let ambient = SCNNode()
-        ambient.light = SCNLight()
-        ambient.light?.type = .ambient
-        ambient.light?.intensity = 400
-        scene.rootNode.addChildNode(ambient)
 
         buildMap()
     }
@@ -68,11 +56,130 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     private func addBlock(_ c: SIMD3<Int>, _ color: UIColor) {
         guard blocks[c] == nil else { return }
         let box = SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0.03)
-        box.firstMaterial?.diffuse.contents = color
+        // Ground blocks get grass on top and soil on the sides.
+        if c.y == 0 {
+            let soil = material(UIColor(red: 0.55, green: 0.38, blue: 0.22, alpha: 1))
+            let grass = material(UIColor(red: 0.34, green: 0.68, blue: 0.26, alpha: 1))
+            box.materials = [soil, soil, soil, soil, grass, soil]
+        } else {
+            box.materials = [material(color)]
+        }
         let node = SCNNode(geometry: box)
         node.position = SCNVector3(Float(c.x), Float(c.y) + 0.5, Float(c.z))
         scene.rootNode.addChildNode(node)
         blocks[c] = node
+    }
+
+    private var materials: [UIColor: SCNMaterial] = [:]
+
+    private func material(_ color: UIColor) -> SCNMaterial {
+        if let m = materials[color] { return m }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { c in
+            color.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            for i in 0..<90 {
+                UIColor(white: i % 2 == 0 ? 1 : 0, alpha: 0.07).setFill()
+                c.fill(CGRect(x: i * 37 % 61, y: i * 23 % 59, width: 3, height: 3))
+            }
+        }
+        let m = SCNMaterial()
+        m.diffuse.contents = image
+        materials[color] = m
+        return m
+    }
+
+    private func decorate() {
+        let sky = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 512)).image { c in
+            let colors = [UIColor(red: 0.22, green: 0.48, blue: 0.95, alpha: 1).cgColor,
+                          UIColor(red: 0.82, green: 0.93, blue: 1, alpha: 1).cgColor] as CFArray
+            if let g = CGGradient(colorsSpace: nil, colors: colors, locations: nil) {
+                c.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 512), options: [])
+            }
+        }
+        scene.background.contents = sky
+        scene.fogColor = UIColor(red: 0.75, green: 0.88, blue: 1, alpha: 1)
+        scene.fogStartDistance = 28
+        scene.fogEndDistance = 75
+
+        let sun = SCNNode()
+        let light = SCNLight()
+        light.type = .directional
+        light.intensity = 850
+        light.color = UIColor(red: 1, green: 0.96, blue: 0.88, alpha: 1)
+        light.castsShadow = true
+        light.shadowMapSize = CGSize(width: 2048, height: 2048)
+        light.shadowSampleCount = 8
+        light.shadowRadius = 4
+        light.shadowColor = UIColor(white: 0, alpha: 0.4)
+        light.orthographicScale = 22
+        sun.light = light
+        sun.position = SCNVector3(8, 20, 10)
+        sun.eulerAngles = SCNVector3(-1.0, 0.6, 0)
+        scene.rootNode.addChildNode(sun)
+
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.intensity = 450
+        scene.rootNode.addChildNode(ambient)
+
+        func add(_ g: SCNGeometry, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float) -> SCNNode {
+            g.firstMaterial?.diffuse.contents = color
+            let n = SCNNode(geometry: g)
+            n.position = SCNVector3(x, y, z)
+            scene.rootNode.addChildNode(n)
+            return n
+        }
+        let leaf = UIColor(red: 0.16, green: 0.52, blue: 0.2, alpha: 1)
+        for (x, z) in [(-9, -9), (-9, -3), (-9, 5), (-4, -9), (3, -9), (8, 7), (-6, 8), (7, -8)] {
+            let fx = Float(x), fz = Float(z)
+            _ = add(SCNCylinder(radius: 0.22, height: 1.6), .brown, fx, 1.8, fz)
+            _ = add(SCNSphere(radius: 0.95), leaf, fx, 3.0, fz)
+            _ = add(SCNSphere(radius: 0.65), leaf, fx + 0.4, 3.6, fz + 0.2)
+        }
+        for i in 0..<9 {
+            let x = Float(i * 13 % 50) - 25, z = Float(i * 29 % 40) - 35
+            let cloud = add(SCNSphere(radius: 2), .white, x, 13 + Float(i % 3), z)
+            cloud.scale = SCNVector3(1.8, 0.5, 1)
+            cloud.geometry?.firstMaterial?.lightingModel = .constant
+            cloud.castsShadow = false
+        }
+    }
+
+    // MARK: - Studio
+
+    private var colorIndex: [SIMD3<Int>: Int] = [:]
+
+    func cell(of node: SCNNode) -> Cell? {
+        guard let p = blocks.first(where: { $0.value === node })?.key else { return nil }
+        return Cell(x: p.x, y: p.y, z: p.z, color: colorIndex[p] ?? 0)
+    }
+    func place(_ c: Cell) {
+        let p = SIMD3(c.x, c.y, c.z)
+        guard (-10..<10).contains(c.x), (-10..<10).contains(c.z), (1...12).contains(c.y),
+              avatarColors.indices.contains(c.color), colorIndex.count < 1500, blocks[p] == nil else { return }
+        addBlock(p, avatarColors[c.color])
+        colorIndex[p] = c.color
+    }
+    func remove(_ c: Cell) {
+        guard c.y > 0 else { return }
+        deleteBlock(SIMD3(c.x, c.y, c.z))
+        colorIndex[SIMD3(c.x, c.y, c.z)] = nil
+    }
+    func paint(_ c: Cell, _ color: Int) {
+        guard c.y > 0 else { return }
+        remove(c)
+        place(Cell(x: c.x, y: c.y, z: c.z, color: color))
+    }
+    func export() -> [Cell] {
+        colorIndex.map { Cell(x: $0.key.x, y: $0.key.y, z: $0.key.z, color: $0.value) }
+    }
+    // Replaces the default obstacle course with a Studio map.
+    func load(_ cells: [Cell]) {
+        for p in Array(blocks.keys) where p.y > 0 { deleteBlock(p) }
+        colorIndex = [:]
+        goal = SIMD3(0, -999, 0)
+        cells.forEach { place($0) }
     }
 
     private func deleteBlock(_ c: SIMD3<Int>) {
