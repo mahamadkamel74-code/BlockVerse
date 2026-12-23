@@ -32,12 +32,19 @@ final class Friends: ObservableObject {
     @Published var links: [Friendship] = []
     @Published var results: [Profile] = []
     @Published var error = ""
+    @Published var playing: [String: String] = [:]
 
     func load() async {
         await run {
             let p = "id,username,created_at,look"
             let data = try await API.send("GET", "/rest/v1/friends?select=from_id,to_id,accepted,sender:profiles!friends_from_id_fkey(\(p)),receiver:profiles!friends_to_id_fkey(\(p))")
             self.links = try JSONDecoder().decode([Friendship].self, from: data)
+            struct Presence: Decodable { let user_id: String; let game: String? }
+            let since = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))
+            let now = try await API.send("GET", "/rest/v1/presence?select=user_id,game&seen_at=gt.\(since)")
+            let rows = try JSONDecoder().decode([Presence].self, from: now)
+            self.playing = Dictionary(rows.compactMap { r in r.game.map { (r.user_id, $0) } },
+                                      uniquingKeysWith: { a, _ in a })
         }
     }
 
@@ -84,11 +91,19 @@ final class Friends: ObservableObject {
 struct FriendsView: View {
     @StateObject private var model = Friends()
     @State private var query = ""
+    @State private var joining: GameInfo?
+    @EnvironmentObject var store: GameStore
+    @AppStorage("look") private var lookData = Data()
+    @AppStorage("sb_user") private var me = ""
 
     var body: some View {
         NavigationStack {
             List {
                 if !model.error.isEmpty { Text(model.error).foregroundStyle(.red) }
+                Section {
+                    CharacterPreview(look: Look.load(lookData)).frame(height: 220)
+                    LabeledContent(me, value: "\(model.links.filter { $0.accepted }.count) هاوڕێ")
+                }
                 if !model.results.isEmpty {
                     Section("ئەنجامی گەڕان") {
                         ForEach(model.results) { row($0) }
@@ -105,10 +120,22 @@ struct FriendsView: View {
                     }
                 }
                 Section("هاوڕێکان") {
-                    ForEach(model.links.filter { $0.accepted }, id: \.other.id) { row($0.other) }
+                    ForEach(model.links.filter { $0.accepted }, id: \.other.id) { l in
+                        HStack {
+                            row(l.other)
+                            if let name = model.playing[l.other.id] {
+                                Text("● \(name)").font(.caption).foregroundStyle(.green)
+                                Button("Join") { joining = store.games.first { $0.name == name } }
+                                    .buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
                 }
             }
-            .navigationTitle("Friends")
+            .navigationTitle("Profile")
+            .fullScreenCover(item: $joining) { g in
+                PlayView(game: g).environmentObject(store)
+            }
             .searchable(text: $query, prompt: "گەڕان بە username")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -116,7 +143,10 @@ struct FriendsView: View {
             .refreshable { await model.load() }
             .task {
                 await model.uploadLook()
-                await model.load()
+                while !Task.isCancelled {
+                    await model.load()
+                    try? await Task.sleep(nanoseconds: 10_000_000_000)
+                }
             }
         }
     }
