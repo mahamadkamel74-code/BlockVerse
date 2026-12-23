@@ -10,6 +10,7 @@ struct PlayView: View {
     @State private var message = ""
     @AppStorage("showChat") private var showChat = true
     @AppStorage("look") private var lookData = Data()
+    @StateObject private var room = Room()
     @State private var lastDrag: CGFloat = 0
 
     private let palette: [UIColor] = [.systemRed, .systemOrange, .systemYellow,
@@ -46,6 +47,7 @@ struct PlayView: View {
                 }
                 .padding()
 
+                Text(room.status).font(.caption).foregroundStyle(.white)
                 if showChat { chatBox }
 
                 Spacer()
@@ -79,11 +81,13 @@ struct PlayView: View {
             }
         }
         .onAppear {
+            room.join(game.name, world, store)
             world.playerNode.geometry = nil
             let model = makeCharacter(Look.load(lookData))
             model.position.y = -0.8
             world.playerNode.addChildNode(model)
         }
+        .onDisappear { room.leave() }
         .alert("بردتەوە! 🎉", isPresented: $world.won) {
             Button("دووبارە") { world.reset() }
         }
@@ -94,6 +98,10 @@ struct PlayView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(store.messages.suffix(4)) { m in
                     Text("\(m.user): \(m.text)").font(.caption).foregroundStyle(.white)
+                        .contextMenu {
+                            Button("Block") { room.block(m.user) }
+                            Button("Report", role: .destructive) { room.report(m) }
+                        }
                 }
                 HStack {
                     TextField("چات...", text: $message)
@@ -112,7 +120,7 @@ struct PlayView: View {
 
     private func sendMessage() {
         let t = message.trimmingCharacters(in: .whitespaces)
-        if !t.isEmpty { world.say(t) }
+        if !t.isEmpty { world.say(t); room.chat(String(t.prefix(100))) }
         store.send(message)
         message = ""
     }
