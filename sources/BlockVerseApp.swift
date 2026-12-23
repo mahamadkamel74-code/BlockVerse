@@ -24,14 +24,11 @@ final class GameStore: ObservableObject {
         ChatMessage(user: "BlockVerse", text: "بەخێربێیت!")
     ]
 
-    // Local demo only. Real multiplayer chat needs a server.
+    // Local only. Real multiplayer chat needs a server.
     func send(_ text: String) {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
         messages.append(ChatMessage(user: "تۆ", text: t, me: true))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            self.messages.append(ChatMessage(user: "ئالی", text: "سڵاو! 👋"))
-        }
     }
 }
 
@@ -66,10 +63,11 @@ struct BlockVerseApp: App {
 struct LobbyView: View {
     @EnvironmentObject var store: GameStore
     @State private var playing: GameInfo?
+    @State private var query = ""
 
     var body: some View {
         NavigationStack {
-            List(store.games) { g in
+            List(store.games.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { g in
                 Button {
                     playing = g
                 } label: {
@@ -90,6 +88,7 @@ struct LobbyView: View {
                 .buttonStyle(.plain)
             }
             .navigationTitle("BlockVerse")
+            .searchable(text: $query, prompt: "گەڕان بۆ یاری")
         }
         .fullScreenCover(item: $playing) { g in
             PlayView(game: g).environmentObject(store)
