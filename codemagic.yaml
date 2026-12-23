@@ -5,30 +5,20 @@ workflows:
     max_build_duration: 30
     environment:
       xcode: latest
-      vars:
-        XCODE_PROJECT: BlockVerse.xcodeproj
-        XCODE_SCHEME: BlockVerse
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
     scripts:
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate Xcode project
         script: xcodegen generate
-      - name: Set up code signing
-        script: xcode-project use-profiles
-      - name: Build IPA
+      - name: Build unsigned IPA
         script: |
-          xcode-project build-ipa \
-            --project "$XCODE_PROJECT" \
-            --scheme "$XCODE_SCHEME"
+          set -e
+          xcodebuild -project BlockVerse.xcodeproj \
+            -scheme BlockVerse -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir -p build/Payload
+          cp -R build/Build/Products/Release-iphoneos/BlockVerse.app build/Payload/
+          cd build && zip -r BlockVerse-unsigned.ipa Payload
     artifacts:
-      - build/ios/ipa/*.ipa
-    ios_signing:
-      distribution_type: app_store
-      bundle_identifier: com.example.blockverse
+      - build/BlockVerse-unsigned.ipa
