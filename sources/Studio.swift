@@ -9,6 +9,8 @@ struct SavedGame: Codable, Identifiable {
     var id = UUID()
     var name: String
     var cells: [Cell]
+    var start: String?
+    var buttons: [GameButton]?
 
     static func all() -> [SavedGame] {
         let data = UserDefaults.standard.data(forKey: "games_v1") ?? Data()
@@ -76,16 +78,19 @@ struct EditorView: View {
     @State private var tool = Tool.block
     @State private var color = 2
     @State private var testing: GameInfo?
+    @State private var scripting = false
 
     var body: some View {
         VStack(spacing: 8) {
             HStack {
                 Button("✕") { save(); dismiss() }.font(.title2)
                 TextField("ناو", text: $game.name).textFieldStyle(.roundedBorder)
+                Button("📜 Script/UI") { scripting = true }
                 Button("Save") { save() }
                 Button("▶︎ Play") {
                     save()
-                    testing = GameInfo(name: game.name, author: "Studio", color: .purple, cells: game.cells)
+                    testing = GameInfo(name: game.name, author: "Studio", color: .purple, cells: game.cells,
+                                       buttons: game.buttons ?? [], start: game.start ?? "")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(game.cells.isEmpty)
@@ -116,6 +121,10 @@ struct EditorView: View {
             world.load(game.cells)
             world.cameraNode.position = SCNVector3(0, 16, 20)
             world.cameraNode.eulerAngles = SCNVector3(-0.65, 0, 0)
+        }
+        .sheet(isPresented: $scripting, onDismiss: save) {
+            ScriptEditor(start: Binding(get: { game.start ?? "" }, set: { game.start = $0 }),
+                         buttons: Binding(get: { game.buttons ?? [] }, set: { game.buttons = $0 }))
         }
         .fullScreenCover(item: $testing) { g in
             PlayView(game: g).environmentObject(store)
