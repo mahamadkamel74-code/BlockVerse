@@ -194,6 +194,12 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
         lastTime = time
         guard dt > 0 else { return }
 
+        // Joystick input is relative to where the camera looks.
+        let ix = Float(move.x), iy = Float(move.y)
+        let mx = ix * cos(camYaw) - iy * sin(camYaw)
+        let mz = -ix * sin(camYaw) - iy * cos(camYaw)
+        let len = sqrt(mx * mx + mz * mz)
+
         // Momentum: speed up and slow down gradually, with less control in the air.
         let scale = len > 0.1 ? speed * min(len, 1) / len : 0
         let grip = min(1, dt * (grounded ? 14 : 4))
