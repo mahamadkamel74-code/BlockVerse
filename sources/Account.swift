@@ -1,39 +1,5 @@
 import SwiftUI
 import SceneKit
-import CryptoKit
-
-// Accounts live only on this device. Real online accounts need a server.
-final class Session: ObservableObject {
-    @Published var user: String? = UserDefaults.standard.string(forKey: "currentUser") {
-        didSet { UserDefaults.standard.set(user, forKey: "currentUser") }
-    }
-    private var users: [String: String] {
-        get { UserDefaults.standard.dictionary(forKey: "users") as? [String: String] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: "users") }
-    }
-    private func hash(_ s: String) -> String {
-        SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
-    func signUp(_ name: String, _ pass: String) -> String? {
-        if name.count < 3 { return "ناو دەبێت لانیکەم ٣ پیت بێت" }
-        if pass.count < 8 { return "وشەی نهێنی دەبێت لانیکەم ٨ پیت بێت" }
-        if users[name.lowercased()] != nil { return "ئەم ناوە گیراوە" }
-        users[name.lowercased()] = hash(name.lowercased() + pass)
-        user = name
-        return nil
-    }
-    func signIn(_ name: String, _ pass: String) -> String? {
-        guard users[name.lowercased()] == hash(name.lowercased() + pass) else {
-            return "ناو یان وشەی نهێنی هەڵەیە"
-        }
-        user = name
-        return nil
-    }
-    func deleteAccount() {
-        if let u = user { users[u.lowercased()] = nil }
-        user = nil
-    }
-}
 
 struct AuthView: View {
     @EnvironmentObject var session: Session
@@ -71,7 +37,7 @@ struct AuthView: View {
                 if !error.isEmpty { Text(error).foregroundStyle(.red).font(.footnote) }
                 Button(creating ? "دروستکردن" : "بچۆ ژوورەوە") {
                     let n = name.trimmingCharacters(in: .whitespaces)
-                    error = (creating ? session.signUp(n, pass) : session.signIn(n, pass)) ?? ""
+                    Task { error = await session.enter(n, pass, creating: creating) ?? "" }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
