@@ -38,16 +38,27 @@ final class GameStore: ObservableObject {
 @main
 struct BlockVerseApp: App {
     @StateObject private var store = GameStore()
+    @StateObject private var session = Session()
+    @AppStorage("dark") private var dark = false
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                LobbyView()
-                    .tabItem { Label("یاری", systemImage: "square.grid.2x2") }
-                ChatView()
-                    .tabItem { Label("چات", systemImage: "bubble.left.and.bubble.right") }
+            Group {
+                if session.user == nil {
+                    AuthView()
+                } else {
+                    TabView {
+                        HomeView().tabItem { Label("Home", systemImage: "house.fill") }
+                        LobbyView().tabItem { Label("Games", systemImage: "gamecontroller.fill") }
+                        AvatarView().tabItem { Label("Avatar", systemImage: "person.fill") }
+                        ChatView().tabItem { Label("Chat", systemImage: "bubble.left.fill") }
+                        SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                    }
+                }
             }
             .environmentObject(store)
+            .environmentObject(session)
+            .preferredColorScheme(dark ? .dark : .light)
         }
     }
 }
@@ -81,7 +92,7 @@ struct LobbyView: View {
             .navigationTitle("BlockVerse")
         }
         .fullScreenCover(item: $playing) { g in
-            PlayView(game: g)
+            PlayView(game: g).environmentObject(store)
         }
     }
 }
