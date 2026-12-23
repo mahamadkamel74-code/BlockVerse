@@ -11,6 +11,7 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     var jumpRequested = false
     var camYaw: Float = 0
     private var walk: Float = 0
+    private var vx: Float = 0, vz: Float = 0
     private var bubble: SCNNode?
     var buildColor: UIColor = .systemBlue
 
@@ -125,7 +126,7 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     }
 
     private func groundY() -> Float {
-        var best: Float = 0
+        var best: Float = -100
         for cx in cells(px) {
             for cz in cells(pz) {
                 var y = Int(floor(py - 0.6))
@@ -144,6 +145,7 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     func reset() {
         px = 0; py = 1; pz = 0
         vy = 0
+        vx = 0; vz = 0
         grounded = true
         won = false
     }
@@ -192,34 +194,41 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
         lastTime = time
         guard dt > 0 else { return }
 
-        // Horizontal movement, one axis at a time so walls slide.
-        // Joystick input is relative to where the camera looks.
-        let ix = Float(move.x), iy = Float(move.y)
-        let mx = ix * cos(camYaw) - iy * sin(camYaw)
-        let mz = -ix * sin(camYaw) - iy * cos(camYaw)
-        let len = sqrt(mx * mx + mz * mz)
+        // Momentum: speed up and slow down gradually, with less control in the air.
+        let scale = len > 0.1 ? speed * min(len, 1) / len : 0
+        let grip = min(1, dt * (grounded ? 14 : 4))
+        vx += (mx * scale - vx) * grip
+        vz += (mz * scale - vz) * grip
         if len > 0.1 {
-            let k = min(len, 1) * speed * dt
-            let dx = mx / len, dz = mz / len
-            facing = SIMD2(dx, dz)
-            playerNode.eulerAngles.y = atan2(dx, dz)
+            facing = SIMD2(mx / len, mz / len)
+            playerNode.eulerAngles.y = atan2(mx, mz)
+            let before = Int(walk / .pi)
             walk += dt * 10
-            let nx = px + dx * k
-            if !blockedAt(x: nx, z: pz) { px = nx }
-            let nz = pz + dz * k
-            if !blockedAt(x: px, z: nz) { pz = nz }
+            if grounded && Int(walk / .pi) != before { Sounds.play(Sounds.step) }
         }
+        let nx = px + vx * dt
+        if blockedAt(x: nx, z: pz) { vx = 0 } else { px = nx }
+        let nz = pz + vz * dt
+        if blockedAt(x: px, z: nz) { vz = 0 } else { pz = nz }
 
         // Vertical movement: gravity and jumping.
         if jumpRequested && grounded {
             vy = jumpV
+            Sounds.play(Sounds.jump)
             grounded = false
         }
         jumpRequested = false
         vy += gravity * dt
-        let ny = py + vy * dt
+        var ny = py + vy * dt
+        // Hit your head on a block above.
+        let headY = Int(floor(ny + 1.6))
+        if vy > 0 && cells(px).contains(where: { x in cells(pz).contains { solid(x, headY, $0) } }) {
+            vy = 0
+            ny = py
+        }
         let g = groundY()
         if vy <= 0 && ny <= g {
+            if vy < -5 { Sounds.play(Sounds.land) }
             py = g
             vy = 0
             grounded = true
@@ -228,7 +237,10 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
             grounded = false
         }
 
-        if py < -15 { reset() }
+        if py < -15 {
+            Sounds.play(Sounds.fall)
+            reset()
+        }
 
         // Win check: standing on the goal block.
         if cells(px).contains(goal.x)
@@ -241,6 +253,6 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
         animate(len > 0.1 ? sin(walk) : 0)
         playerNode.position = SCNVector3(px, py + 0.8, pz)
         cameraNode.position = SCNVector3(px + 8 * sin(camYaw), py + 4, pz + 8 * cos(camYaw))
-        cameraNode.look(at: SCNVector3(px, py + 1, pz))
+        cameraNode.eulerAngles = SCNVector3(-atan2(3, 8), camYaw, 0)
     }
 }
