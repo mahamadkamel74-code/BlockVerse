@@ -6,6 +6,13 @@ struct PlayView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var world = WorldController()
     @State private var buildMode = false
+    @EnvironmentObject var store: GameStore
+    @State private var message = ""
+    @AppStorage("showChat") private var showChat = true
+    @AppStorage("skin") private var skin = 0
+    @AppStorage("shirt") private var shirt = 2
+    @AppStorage("pants") private var pants = 3
+    @AppStorage("hat") private var hat = false
 
     private let palette: [UIColor] = [.systemRed, .systemOrange, .systemYellow,
                                       .systemGreen, .systemBlue, .systemPurple]
@@ -30,10 +37,17 @@ struct PlayView: View {
                 }
                 .padding()
 
+                if showChat { chatBox }
+
                 Spacer()
 
                 HStack(alignment: .bottom) {
-                    JoystickView { world.move = $0 }
+                    JoystickView { p in
+                        world.move = p
+                        if p != .zero {
+                            world.playerNode.eulerAngles.y = Float(atan2(p.x, -p.y))
+                        }
+                    }
                     Spacer()
                     VStack(spacing: 12) {
                         CircleButton(title: "لێدان", systemImage: "arrow.up") {
@@ -60,9 +74,39 @@ struct PlayView: View {
                 .padding()
             }
         }
+        .onAppear {
+            world.playerNode.geometry = nil
+            world.playerNode.addChildNode(makeCharacter(skin: skin, shirt: shirt, pants: pants, hat: hat))
+        }
         .alert("بردتەوە! 🎉", isPresented: $world.won) {
             Button("دووبارە") { world.reset() }
         }
+    }
+
+    private var chatBox: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(store.messages.suffix(4)) { m in
+                    Text("\(m.user): \(m.text)").font(.caption).foregroundStyle(.white)
+                }
+                HStack {
+                    TextField("چات...", text: $message)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { sendMessage() }
+                    Button("ناردن") { sendMessage() }
+                }
+            }
+            .padding(8)
+            .frame(width: 260)
+            .background(Color.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
+            Spacer()
+        }
+        .padding(.horizontal)
+    }
+
+    private func sendMessage() {
+        store.send(message)
+        message = ""
     }
 }
 
