@@ -26,14 +26,14 @@ struct AuthView: View {
             VStack(spacing: 14) {
                 Text("▣ BlockVerse").font(.largeTitle.bold())
                 Picker("", selection: $creating) {
-                    Text("هەژماری نوێ").tag(true)
-                    Text("چوونەژوورەوە").tag(false)
+                    Text(L("هەژماری نوێ", "ئەکاونتێ نوی", "Sign up")).tag(true)
+                    Text(L("چوونەژوورەوە", "چوونا ژوور", "Sign in")).tag(false)
                 }
                 .pickerStyle(.segmented)
-                TextField("ناوی بەکارهێنەر", text: $name)
+                TextField(L("ناوی بەکارهێنەر", "ناڤێ بکارهێنەری", "Username"), text: $name)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField("وشەی نهێنی", text: $pass)
+                SecureField(L("وشەی نهێنی", "پەیڤا نهێنی", "Password"), text: $pass)
                 if !error.isEmpty { Text(error).foregroundStyle(.red).font(.footnote) }
                 Button(creating ? "دروستکردن" : "بچۆ ژوورەوە") {
                     let n = name.trimmingCharacters(in: .whitespaces)
@@ -48,30 +48,6 @@ struct AuthView: View {
             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 20))
             .shadow(radius: 20)
             .padding()
-        }
-    }
-}
-
-struct SettingsView: View {
-    @EnvironmentObject var session: Session
-    @AppStorage("dark") private var dark = false
-    @AppStorage("showChat") private var showChat = true
-    @State private var confirm = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                LabeledContent("هەژمار", value: session.user ?? "")
-                Toggle("ڕووکاری تاریک", isOn: $dark)
-                Toggle("چات لە ناو یاری", isOn: $showChat)
-                NavigationLink("گۆڕینی وشەی نهێنی") { PasswordView() }
-                Button("چوونەدەرەوە") { session.user = nil }
-                Button("سڕینەوەی هەژمار", role: .destructive) { confirm = true }
-            }
-            .navigationTitle("Settings")
-            .confirmationDialog("دڵنیایت؟", isPresented: $confirm) {
-                Button("سڕینەوە", role: .destructive) { session.deleteAccount() }
-            }
         }
     }
 }
@@ -91,7 +67,7 @@ struct HomeView: View {
                             .frame(width: 110, height: 130)
                         Text("سڵاو، \(session.user ?? "")!").font(.title2.bold())
                     }
-                    Text("یارییەکان").font(.headline)
+                    Text(L("یارییەکان", "یاری", "Games")).font(.headline)
                     ScrollView(.horizontal) {
                         HStack(spacing: 12) {
                             ForEach(store.games) { g in
