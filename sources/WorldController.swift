@@ -9,6 +9,9 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
     @Published var won = false
     @Published var move = CGPoint.zero          // joystick: x right, y forward
     var jumpRequested = false
+    var camYaw: Float = 0
+    private var walk: Float = 0
+    private var bubble: SCNNode?
     var buildColor: UIColor = .systemBlue
 
     private var blocks: [SIMD3<Int>: SCNNode] = [:]
@@ -145,6 +148,43 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
         won = false
     }
 
+    // MARK: - Character
+
+    private func animate(_ s: Float) {
+        func turn(_ name: String, _ angle: Float) {
+            playerNode.childNode(withName: name, recursively: true)?.eulerAngles.x = angle
+        }
+        let swing = grounded ? s * 0.8 : 0
+        turn("legL", swing); turn("legR", -swing)
+        turn("armL", grounded ? -swing : -2.8); turn("armR", grounded ? swing : -2.8)
+        turn("kneeL", max(0, -swing)); turn("kneeR", max(0, swing))
+        turn("elbowL", -abs(swing) * 0.6); turn("elbowR", -abs(swing) * 0.6)
+    }
+
+    func say(_ text: String) {
+        bubble?.removeFromParentNode()
+        let size = CGSize(width: 512, height: 128)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 40).fill()
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            style.lineBreakMode = .byTruncatingTail
+            (text as NSString).draw(in: CGRect(x: 20, y: 34, width: 472, height: 64), withAttributes: [
+                .font: UIFont.systemFont(ofSize: 44), .foregroundColor: UIColor.black,
+                .paragraphStyle: style])
+        }
+        let plane = SCNPlane(width: 2.4, height: 0.6)
+        plane.firstMaterial?.diffuse.contents = image
+        plane.firstMaterial?.lightingModel = .constant
+        let node = SCNNode(geometry: plane)
+        node.position = SCNVector3(0, 1.8, 0)
+        node.constraints = [SCNBillboardConstraint()]
+        node.runAction(.sequence([.wait(duration: 6), .removeFromParentNode()]))
+        playerNode.addChildNode(node)
+        bubble = node
+    }
+
     // MARK: - Frame update
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
@@ -153,12 +193,17 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
         guard dt > 0 else { return }
 
         // Horizontal movement, one axis at a time so walls slide.
-        let mx = Float(move.x), mz = -Float(move.y)
+        // Joystick input is relative to where the camera looks.
+        let ix = Float(move.x), iy = Float(move.y)
+        let mx = ix * cos(camYaw) - iy * sin(camYaw)
+        let mz = -ix * sin(camYaw) - iy * cos(camYaw)
         let len = sqrt(mx * mx + mz * mz)
         if len > 0.1 {
             let k = min(len, 1) * speed * dt
             let dx = mx / len, dz = mz / len
             facing = SIMD2(dx, dz)
+            playerNode.eulerAngles.y = atan2(dx, dz)
+            walk += dt * 10
             let nx = px + dx * k
             if !blockedAt(x: nx, z: pz) { px = nx }
             let nz = pz + dz * k
@@ -193,8 +238,9 @@ final class WorldController: NSObject, ObservableObject, SCNSceneRendererDelegat
             won = true
         }
 
+        animate(len > 0.1 ? sin(walk) : 0)
         playerNode.position = SCNVector3(px, py + 0.8, pz)
-        cameraNode.position = SCNVector3(px, py + 4, pz + 8)
+        cameraNode.position = SCNVector3(px + 8 * sin(camYaw), py + 4, pz + 8 * cos(camYaw))
         cameraNode.look(at: SCNVector3(px, py + 1, pz))
     }
 }
