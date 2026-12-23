@@ -6,6 +6,8 @@ struct GameInfo: Identifiable {
     let author: String
     let color: Color
     var cells: [Cell] = []
+    var buttons: [GameButton] = []
+    var start = ""
 }
 
 struct ChatMessage: Identifiable {
@@ -38,6 +40,7 @@ struct BlockVerseApp: App {
     @StateObject private var store = GameStore()
     @StateObject private var session = Session()
     @AppStorage("dark") private var dark = false
+    @AppStorage("lang") private var lang = "ckb"
 
     var body: some Scene {
         WindowGroup {
@@ -46,15 +49,17 @@ struct BlockVerseApp: App {
                     AuthView()
                 } else {
                     TabView {
-                        HomeView().tabItem { Label("Home", systemImage: "house.fill") }
-                        LobbyView().tabItem { Label("Games", systemImage: "gamecontroller.fill") }
-                        StudioView().tabItem { Label("Studio", systemImage: "hammer.fill") }
-                        AvatarView().tabItem { Label("Avatar", systemImage: "person.fill") }
-                        FriendsView().tabItem { Label("Friends", systemImage: "person.2.fill") }
-                        SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                        HomeView().tabItem { Label(L("سەرەکی", "سەرەکی", "Home"), systemImage: "house.fill") }
+                        LobbyView().tabItem { Label(L("یاری", "یاری", "Games"), systemImage: "gamecontroller.fill") }
+                        StudioView().tabItem { Label(L("ستودیۆ", "ستودیۆ", "Studio"), systemImage: "hammer.fill") }
+                        AvatarView().tabItem { Label(L("کارەکتەر", "کارەکتەر", "Avatar"), systemImage: "person.fill") }
+                        FriendsView().tabItem { Label(L("پڕۆفایل", "پڕۆفایل", "Profile"), systemImage: "person.2.fill") }
+                        SettingsView().tabItem { Label(L("ڕێکخستن", "ڕێکخستن", "Settings"), systemImage: "gearshape.fill") }
                     }
                 }
             }
+            .id(lang)
+            .tint(.indigo)
             .environmentObject(store)
             .environmentObject(session)
             .preferredColorScheme(dark ? .dark : .light)
