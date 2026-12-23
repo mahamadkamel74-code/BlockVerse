@@ -9,10 +9,8 @@ struct PlayView: View {
     @EnvironmentObject var store: GameStore
     @State private var message = ""
     @AppStorage("showChat") private var showChat = true
-    @AppStorage("skin") private var skin = 0
-    @AppStorage("shirt") private var shirt = 2
-    @AppStorage("pants") private var pants = 3
-    @AppStorage("hat") private var hat = false
+    @AppStorage("look") private var lookData = Data()
+    @State private var lastDrag: CGFloat = 0
 
     private let palette: [UIColor] = [.systemRed, .systemOrange, .systemYellow,
                                       .systemGreen, .systemBlue, .systemPurple]
@@ -20,6 +18,17 @@ struct PlayView: View {
     var body: some View {
         ZStack {
             SceneContainer(world: world).ignoresSafeArea()
+
+            // Swipe on empty space to turn the camera.
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea()
+                .gesture(DragGesture()
+                    .onChanged { v in
+                        world.camYaw -= Float(v.translation.width - lastDrag) * 0.01
+                        lastDrag = v.translation.width
+                    }
+                    .onEnded { _ in lastDrag = 0 })
 
             VStack {
                 HStack {
@@ -42,12 +51,7 @@ struct PlayView: View {
                 Spacer()
 
                 HStack(alignment: .bottom) {
-                    JoystickView { p in
-                        world.move = p
-                        if p != .zero {
-                            world.playerNode.eulerAngles.y = Float(atan2(p.x, -p.y))
-                        }
-                    }
+                    JoystickView { world.move = $0 }
                     Spacer()
                     VStack(spacing: 12) {
                         CircleButton(title: "لێدان", systemImage: "arrow.up") {
@@ -76,7 +80,9 @@ struct PlayView: View {
         }
         .onAppear {
             world.playerNode.geometry = nil
-            world.playerNode.addChildNode(makeCharacter(skin: skin, shirt: shirt, pants: pants, hat: hat))
+            let model = makeCharacter(Look.load(lookData))
+            model.position.y = -0.8
+            world.playerNode.addChildNode(model)
         }
         .alert("بردتەوە! 🎉", isPresented: $world.won) {
             Button("دووبارە") { world.reset() }
@@ -105,6 +111,8 @@ struct PlayView: View {
     }
 
     private func sendMessage() {
+        let t = message.trimmingCharacters(in: .whitespaces)
+        if !t.isEmpty { world.say(t) }
         store.send(message)
         message = ""
     }
