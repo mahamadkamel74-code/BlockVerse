@@ -81,13 +81,18 @@ struct PlayView: View {
             }
         }
         .onAppear {
-            room.join(game.name, world, store)
+            if game.cells.isEmpty {
+                room.join(game.name, world, store)
+            } else {
+                world.load(game.cells)
+                room.status = "Studio (تاقیکردنەوە)"
+            }
             world.playerNode.geometry = nil
             let model = makeCharacter(Look.load(lookData))
             model.position.y = -0.8
             world.playerNode.addChildNode(model)
         }
-        .onDisappear { room.leave() }
+        .onDisappear { if game.cells.isEmpty { room.leave() } }
         .alert("بردتەوە! 🎉", isPresented: $world.won) {
             Button("دووبارە") { world.reset() }
         }
